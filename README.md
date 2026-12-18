@@ -35,7 +35,8 @@ ganhou a vez.
   `Authorization: Bearer <token da sala>`; o servidor verifica assinatura,
   validade e sala, e usa a identidade e o nome do token — o corpo nunca decide.
 - **Limites por IP** (por minuto): criar sala 10, token 30, consultar sala 60, vez 120.
-  Excedeu → 429. O IP real vem do `X-Forwarded-For` do nginx.
+  Excedeu → 429. O IP real vem do `X-Forwarded-For`, que o nginx **sobrescreve** com `$remote_addr`
+  (não use `$proxy_add_x_forwarded_for`: o cliente poderia forjar o header e burlar o limite).
 - **Entrada validada:** apelido de 1 a 24 caracteres, identidade `[A-Za-z0-9_-]{1,64}`,
   corpo até 4 KB.
 - **Deploy coordenado:** suba o token-service (`npm ci` — há dependência nova) e o
