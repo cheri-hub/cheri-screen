@@ -1,4 +1,4 @@
-export const TAMANHO_MIN = 3;
+export const TAMANHO_MIN = 5;
 export const TAMANHO_MAX = 40;
 
 /**

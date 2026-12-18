@@ -32,13 +32,18 @@ function salaFalsa() {
   return sala
 }
 
-function montar(sala: ReturnType<typeof salaFalsa>) {
+type P = { identity: string; nome: string; eu: boolean }
+function montar(
+  sala: ReturnType<typeof salaFalsa>,
+  participantes: P[] = [{ identity: EU, nome: 'Pedro', eu: true }],
+) {
   return render(
     <SalaConectada
       room={sala as unknown as Room}
       salaId="s1"
       apelido="Pedro"
-      participantes={['Pedro']}
+      participantes={participantes}
+      aoRenomear={() => {}}
     />,
   )
 }
@@ -91,5 +96,36 @@ describe('SalaConectada — ramos do takeover pela metadata', () => {
     expect(
       screen.queryByText('João pediu a vez de compartilhar.'),
     ).not.toBeNull()
+  })
+
+  it('HUD mostra o nome atual do dono (por identity), não o snapshot da metadata', () => {
+    const sala = salaFalsa()
+    montar(sala, [
+      { identity: EU, nome: 'Pedro', eu: true },
+      { identity: 'ana', nome: 'Aninha', eu: false },
+    ])
+    act(() => {
+      sala.emitir(
+        JSON.stringify({
+          sharer: { identity: 'ana', nome: 'Ana', desde: 1 },
+          pending: null,
+        }),
+      )
+    })
+    expect(screen.queryByText('Aninha no comando')).not.toBeNull()
+  })
+
+  it('sem o dono na lista, o HUD cai no nome do snapshot', () => {
+    const sala = salaFalsa()
+    montar(sala)
+    act(() => {
+      sala.emitir(
+        JSON.stringify({
+          sharer: { identity: 'ana', nome: 'Ana', desde: 1 },
+          pending: null,
+        }),
+      )
+    })
+    expect(screen.queryByText('Ana no comando')).not.toBeNull()
   })
 })

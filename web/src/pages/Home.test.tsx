@@ -1,10 +1,14 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Home } from './Home'
 
 const criarSalaMock = vi.fn()
-vi.mock('../lib/api', () => ({ criarSala: (...args: unknown[]) => criarSalaMock(...args) }))
+const statusSalaMock = vi.fn()
+vi.mock('../lib/api', () => ({
+  criarSala: (...args: unknown[]) => criarSalaMock(...args),
+  statusSala: (...args: unknown[]) => statusSalaMock(...args),
+}))
 
 const navegarMock = vi.fn()
 vi.mock('react-router-dom', async () => {
@@ -20,60 +24,111 @@ function montar() {
   )
 }
 
+const campoSala = () => screen.getByPlaceholderText(/deixa em branco/i)
+const botao = () => screen.getByRole('button', { name: /abrir sala/i }) as HTMLButtonElement
+
+async function digitar(valor: string) {
+  fireEvent.change(campoSala(), { target: { value: valor } })
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(350)
+  })
+}
+
 describe('Home', () => {
   beforeEach(() => {
+    vi.useFakeTimers()
+    localStorage.clear()
     criarSalaMock.mockReset()
+    statusSalaMock.mockReset()
+    statusSalaMock.mockResolvedValue({ existe: false, participantes: 0 })
     navegarMock.mockReset()
   })
+  afterEach(() => vi.useRealTimers())
 
-  it('bloqueia a criação até o nome virar um slug válido', () => {
+  it('deixa abrir a sala com o campo vazio e navega pro id devolvido', async () => {
+    criarSalaMock.mockResolvedValue('sofa-turbo-4821')
     montar()
-    const botao = screen.getByRole('button', { name: /criar sala/i }) as HTMLButtonElement
-    expect(botao.disabled).toBe(true)
+    expect(botao().disabled).toBe(false)
 
-    fireEvent.change(screen.getByPlaceholderText(/nome da sala/i), {
-      target: { value: 'ab' },
+    await act(async () => {
+      fireEvent.click(botao())
     })
-    expect(botao.disabled).toBe(true)
 
-    fireEvent.change(screen.getByPlaceholderText(/nome da sala/i), {
-      target: { value: 'Festa de Sexta' },
-    })
-    expect(botao.disabled).toBe(false)
+    expect(criarSalaMock).toHaveBeenCalledWith('')
+    expect(navegarMock).toHaveBeenCalledWith('/sala/sofa-turbo-4821')
   })
 
-  it('mostra a prévia do slug que vai virar o link', () => {
+  it('bloqueia nome digitado curto demais (menos de 5) e libera com 5+', async () => {
     montar()
-    fireEvent.change(screen.getByPlaceholderText(/nome da sala/i), {
-      target: { value: 'São João!!' },
-    })
+    await digitar('abcd')
+    expect(botao().disabled).toBe(true)
+    expect(screen.getByText(/pelo menos 5 letras ou números/i)).not.toBeNull()
+
+    await digitar('Festa de Sexta')
+    expect(botao().disabled).toBe(false)
+  })
+
+  it('mostra a prévia do slug que vai virar o link', async () => {
+    montar()
+    await digitar('São João!!')
     expect(screen.getByText(/sao-joao/)).not.toBeNull()
   })
 
-  it('cria a sala com o nome digitado e navega pro slug devolvido', async () => {
+  it('cria com o nome digitado', async () => {
     criarSalaMock.mockResolvedValue('festa-de-sexta')
     montar()
-    fireEvent.change(screen.getByPlaceholderText(/nome da sala/i), {
-      target: { value: 'Festa de Sexta' },
-    })
+    await digitar('Festa de Sexta')
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: /criar sala/i }))
+      fireEvent.click(botao())
     })
-
     expect(criarSalaMock).toHaveBeenCalledWith('Festa de Sexta')
     expect(navegarMock).toHaveBeenCalledWith('/sala/festa-de-sexta')
+  })
+
+  it('consulta a sala depois do debounce e avisa quando já existe', async () => {
+    statusSalaMock.mockResolvedValue({ existe: true, participantes: 3 })
+    montar()
+    fireEvent.change(campoSala(), { target: { value: 'Festa de Sexta' } })
+    expect(statusSalaMock).not.toHaveBeenCalled()
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(350)
+    })
+    expect(statusSalaMock).toHaveBeenCalledWith('festa-de-sexta')
+    expect(screen.getByText(/já existe · 3 na sala/)).not.toBeNull()
+  })
+
+  it('avisa que vai criar quando a sala não existe', async () => {
+    montar()
+    await digitar('Festa de Sexta')
+    expect(screen.getByText(/vai criar/)).not.toBeNull()
+  })
+
+  it('falha na consulta não mostra erro nem bloqueia', async () => {
+    statusSalaMock.mockRejectedValue(new Error('falha'))
+    montar()
+    await digitar('Festa de Sexta')
+    expect(botao().disabled).toBe(false)
+    expect(screen.queryByText(/Não deu pra abrir a sala/)).toBeNull()
   })
 
   it('mostra erro quando a criação falha', async () => {
     criarSalaMock.mockRejectedValue(new Error('falha'))
     montar()
-    fireEvent.change(screen.getByPlaceholderText(/nome da sala/i), {
-      target: { value: 'Festa' },
-    })
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: /criar sala/i }))
+      fireEvent.click(botao())
     })
-
     expect(screen.getByText(/Não deu pra abrir a sala/)).not.toBeNull()
+  })
+
+  it('mostra o apelido atual e salva a edição ao sair do campo', () => {
+    localStorage.setItem('cheri-share:apelido', 'Player Pudim')
+    montar()
+    const campo = screen.getByLabelText(/seu apelido/i) as HTMLInputElement
+    expect(campo.value).toBe('Player Pudim')
+
+    fireEvent.change(campo, { target: { value: 'Ana' } })
+    fireEvent.blur(campo)
+
+    expect(localStorage.getItem('cheri-share:apelido')).toBe('Ana')
   })
 })

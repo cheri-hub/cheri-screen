@@ -18,6 +18,9 @@ em Fastify, e um front em React.
   pedido. Quem está no comando **cede** ou **recusa**. Silêncio de 30 segundos
   cede a vez sozinho.
 - **Tela cheia.** Botão no canto do player joga a tela compartilhada em fullscreen.
+- **Entrada sem barreira.** Nome da sala e apelido são opcionais (sorteados quando
+  vazios). Nome digitado precisa de pelo menos 5 letras ou números; se já existir,
+  você entra nela. Link de sala que sumiu oferece recriar com o mesmo nome.
 - **A moldura conta a história.** Ela muda de cor conforme a vez: magenta é você,
   ciano são os outros, lima é "no ar", e um arco âmbar corre os 30s de um pedido.
 
@@ -266,9 +269,11 @@ vez, com áudio de tela, e pedido de takeover**. Sem câmera, microfone ou chat.
 Precisa de **Chrome ou Edge** nas duas pontas e de duas redes **diferentes**
 (uma em 4G/5G, a outra em WiFi de outro ISP ou VPN).
 
-1. Na home, A clica em **Criar sala** e copia o link.
-2. A entra na sala (informa o apelido na primeira vez).
-3. B abre o mesmo link em outra rede e entra com outro apelido.
+1. Na home, A clica em **Abrir sala** (o nome é opcional — vazio sorteia um, tipo
+   `sofa-turbo-4821`) e cai direto na sala. Copia o link.
+2. A ganha um apelido sorteado ("Player Foguete") e pode trocar clicando no ✎ ao
+   lado do próprio nome na lista.
+3. B abre o mesmo link em outra rede e entra direto, também com apelido sorteado.
 4. A clica em **Compartilhar minha tela**, escolhe o perfil (**Tela** ou
    **Vídeo**), marca a caixa de áudio de tela no seletor do navegador e confirma.
 5. Confirme:

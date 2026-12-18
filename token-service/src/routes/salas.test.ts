@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mockRoom = {
   createRoom: vi.fn(),
   listRooms: vi.fn(),
+  listParticipants: vi.fn(),
 };
 vi.mock('../livekit.js', () => ({ api: { room: mockRoom } }));
 
@@ -12,6 +13,7 @@ describe('rotas de sala', () => {
   beforeEach(() => {
     mockRoom.createRoom.mockReset();
     mockRoom.listRooms.mockReset();
+    mockRoom.listParticipants.mockReset();
   });
 
   it('cria a sala com empty_timeout de 300s e devolve o nome em slug como id', async () => {
@@ -59,6 +61,64 @@ describe('rotas de sala', () => {
 
     expect(r.statusCode).toBe(200);
     expect(r.json()).toEqual({ id: 'festa' });
+  });
+
+  it.each([{}, { nome: '   ' }])(
+    'gera um nome aleatório quando o nome vem vazio (%o)',
+    async (payload) => {
+      mockRoom.createRoom.mockResolvedValue({});
+      const app = criarApp();
+
+      const r = await app.inject({ method: 'POST', url: '/rooms', payload });
+
+      expect(r.statusCode).toBe(200);
+      const { id } = r.json();
+      expect(id).toMatch(/^[a-z]+-[a-z]+-\d{4}$/);
+      expect(mockRoom.createRoom).toHaveBeenCalledWith(
+        expect.objectContaining({ name: id }),
+      );
+    },
+  );
+
+  it('responde 400 para nome de 4 caracteres (mínimo é 5)', async () => {
+    const app = criarApp();
+    const r = await app.inject({ method: 'POST', url: '/rooms', payload: { nome: 'abcd' } });
+    expect(r.statusCode).toBe(400);
+  });
+
+  it('GET /rooms/:id informa que a sala existe e quantos estão nela', async () => {
+    mockRoom.listRooms.mockResolvedValue([{ name: 'festa-de-sexta' }]);
+    mockRoom.listParticipants.mockResolvedValue([{}, {}, {}]);
+    const app = criarApp();
+
+    const r = await app.inject({ method: 'GET', url: '/rooms/festa-de-sexta' });
+
+    expect(r.statusCode).toBe(200);
+    expect(r.json()).toEqual({ existe: true, participantes: 3 });
+  });
+
+  it('GET /rooms/:id de sala inexistente responde 200 com existe=false', async () => {
+    mockRoom.listRooms.mockResolvedValue([]);
+    const app = criarApp();
+
+    const r = await app.inject({ method: 'GET', url: '/rooms/nao-tem-nao' });
+
+    expect(r.statusCode).toBe(200);
+    expect(r.json()).toEqual({ existe: false, participantes: 0 });
+    expect(mockRoom.listParticipants).not.toHaveBeenCalled();
+  });
+
+  it('o token permite ao participante renomear a si mesmo', async () => {
+    mockRoom.listRooms.mockResolvedValue([{ name: 'sala-1' }]);
+    const app = criarApp();
+    const r = await app.inject({
+      method: 'POST',
+      url: '/rooms/sala-1/token',
+      payload: { identity: 'i1', apelido: 'Ana' },
+    });
+    const { token } = r.json();
+    const grant = JSON.parse(Buffer.from(token.split('.')[1], 'base64').toString());
+    expect(grant.video.canUpdateOwnMetadata).toBe(true);
   });
 
   it('responde 400 quando falta identity ou apelido no corpo', async () => {

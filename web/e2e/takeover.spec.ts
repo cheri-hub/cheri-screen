@@ -3,13 +3,16 @@ import { expect, test, type Page } from '@playwright/test'
 /**
  * Fluxo de takeover ponta a ponta em Chromium real, com captura de tela falsa.
  * Exige a pilha completa no ar: SFU LiveKit + token-service + `npm run dev`.
- * Os textos batem com a UI atual (Home / ModalApelido / SeletorPerfil /
+ * Os textos batem com a UI atual (Home / SeletorPerfil /
  * PedidoDeVez / Sala). Se um seletor quebrar, ajuste o TESTE, nunca a UI.
  */
 
-async function entrarNaSala(page: Page, apelido: string): Promise<void> {
-  await page.getByPlaceholder('Seu apelido').fill(apelido)
-  await page.getByRole('button', { name: 'Entrar' }).click()
+/** Define o apelido do contexto antes de a página carregar (não há mais modal). */
+async function comApelido(page: Page, apelido: string): Promise<void> {
+  await page.addInitScript((a) => localStorage.setItem('cheri-share:apelido', a), apelido)
+}
+
+async function entrarNaSala(page: Page): Promise<void> {
   // SeletorPerfil só aparece depois de conectar à sala.
   await expect(page.getByText('O que você vai mostrar?')).toBeVisible()
 }
@@ -24,16 +27,18 @@ test('a vez passa de Ana para Pedro quando Ana cede', async ({ browser }) => {
   const ana = await ctxAna.newPage()
   const pedro = await ctxPedro.newPage()
 
-  // Ana cria a sala e entra.
+  // Ana abre uma sala (nome sorteado) e já cai nela.
+  await comApelido(ana, 'Ana')
+  await comApelido(pedro, 'Pedro')
   await ana.goto('/')
-  await ana.getByRole('button', { name: 'Criar sala' }).click()
-  await ana.waitForURL(/\/sala\/[0-9a-f-]+/i)
-  await entrarNaSala(ana, 'Ana')
+  await ana.getByRole('button', { name: 'Abrir sala' }).click()
+  await ana.waitForURL(/\/sala\/[a-z0-9-]+/)
+  await entrarNaSala(ana)
 
   // Pedro entra na mesma sala.
   const urlSala = ana.url()
   await pedro.goto(urlSala)
-  await entrarNaSala(pedro, 'Pedro')
+  await entrarNaSala(pedro)
 
   // Ana escolhe o perfil "Vídeo" e começa a compartilhar.
   await ana.getByRole('button', { name: /Vídeo/ }).click()
