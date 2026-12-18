@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { aplicar } from '../floor/aplicar.js';
 import type { Evento } from '../floor/types.js';
+import { LIMITES } from '../lib/limites.js';
 import { autenticar } from '../lib/autenticacao.js';
 
 type Params = { id: string };
@@ -29,12 +30,13 @@ export function registrarRotasDaVez(app: FastifyInstance): void {
     return resolver(req.params.id, evento, reply);
   }
 
-  app.post<{ Params: Params }>('/rooms/:id/floor/request', (req, reply) =>
+  app.post<{ Params: Params }>('/rooms/:id/floor/request', { config: LIMITES.vez }, (req, reply) =>
     comQuem(req, reply, ({ identity, nome }) => ({ tipo: 'pedir', identity, nome })),
   );
 
   app.post<{ Params: Params; Body: { aceita?: boolean } }>(
     '/rooms/:id/floor/answer',
+    { config: LIMITES.vez },
     (req, reply) =>
       comQuem(req, reply, ({ identity }) => {
         const aceita = req.body?.aceita;
@@ -42,7 +44,7 @@ export function registrarRotasDaVez(app: FastifyInstance): void {
       }),
   );
 
-  app.post<{ Params: Params }>('/rooms/:id/floor/release', (req, reply) =>
+  app.post<{ Params: Params }>('/rooms/:id/floor/release', { config: LIMITES.vez }, (req, reply) =>
     comQuem(req, reply, ({ identity }) => ({ tipo: 'liberar', identity })),
   );
 }
