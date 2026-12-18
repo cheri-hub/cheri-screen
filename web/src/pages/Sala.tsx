@@ -3,8 +3,11 @@ import { useParams } from 'react-router-dom'
 import { Room, RoomEvent } from 'livekit-client'
 import { useSala, type Participante } from '../hooks/useSala'
 import { useTakeover } from '../hooks/useTakeover'
+import { useTituloAba } from '../hooks/useTituloAba'
+import { donoAusente } from '../lib/vez'
 import { obterApelido, salvarApelido } from '../lib/identidade'
 import { AguardandoResposta } from '../components/AguardandoResposta'
+import { BotaoCopiar } from '../components/BotaoCopiar'
 import { Medidor } from '../components/Medidor'
 import { Participantes } from '../components/Participantes'
 import { PedidoDeVez } from '../components/PedidoDeVez'
@@ -71,9 +74,16 @@ export function Sala() {
           <p className="hud-label animate-pulse">Conectando…</p>
         )}
         {estado === 'erro' && (
-          <p className="chanfro border border-danger/40 bg-danger/10 px-3 py-2 font-mono text-sm text-danger">
-            Serviço indisponível. Tenta de novo em instantes.
-          </p>
+          <div className="chanfro flex items-center justify-between gap-3 border border-danger/40 bg-danger/10 px-3 py-2 font-mono text-sm text-danger">
+            <p>Serviço indisponível. Tenta de novo em instantes.</p>
+            <button
+              type="button"
+              onClick={recarregar}
+              className="btn-fantasma shrink-0 px-3 py-1.5 text-xs"
+            >
+              Tentar de novo
+            </button>
+          </div>
         )}
         {estado === 'conectado' && room && (
           <SalaConectada
@@ -118,6 +128,20 @@ export function SalaConectada({
   const nomeDe = (identity: string, fallback: string) =>
     participantes.find((p) => p.identity === identity)?.nome ?? fallback
 
+  // Dono que saiu da sala ainda consta na metadata até o próximo evento do
+  // servidor: pra interface, a vez já está livre.
+  const sharer = donoAusente(estado.sharer, participantes) ? null : estado.sharer
+
+  // Meu pedido contra dono que já saiu: reenvia agora em vez de esperar os 30s.
+  useEffect(() => {
+    if (meuPedido && estado.sharer && !sharer) aoExpirar()
+  }, [meuPedido, estado.sharer, sharer, aoExpirar])
+
+  useTituloAba(
+    salaId,
+    pedemMinhaVez ? nomeDe(pedemMinhaVez.identity, pedemMinhaVez.nome) : null,
+  )
+
   const progresso = useProgressoPedido(estado.pending?.expiraEm)
 
   useEffect(() => {
@@ -138,7 +162,7 @@ export function SalaConectada({
     await room.localParticipant.setScreenShareEnabled(false)
   }
 
-  const turno = !estado.sharer
+  const turno = !sharer
     ? 'livre'
     : souDono
       ? 'voce-live'
@@ -149,6 +173,7 @@ export function SalaConectada({
       {pedemMinhaVez && (
         <PedidoDeVez
           nome={nomeDe(pedemMinhaVez.identity, pedemMinhaVez.nome)}
+          expiraEm={pedemMinhaVez.expiraEm}
           aoResponder={(aceita) => void responder(aceita)}
         />
       )}
@@ -166,30 +191,25 @@ export function SalaConectada({
       <div className="chanfro anima-hud flex items-center gap-3 border border-line bg-panel px-4 py-3">
         <span
           className={`h-2.5 w-2.5 shrink-0 rounded-full ${
-            estado.sharer ? 'ponto-live bg-live' : 'bg-ink-dim/40'
+            sharer ? 'ponto-live bg-live' : 'bg-ink-dim/40'
           }`}
         />
         <div className="min-w-0 flex-1">
-          <p className="hud-label">{estado.sharer ? 'no ar' : 'sofá livre'}</p>
+          <p className="hud-label">{sharer ? 'no ar' : 'sofá livre'}</p>
           <p className="truncate font-display text-lg font-bold uppercase leading-tight">
-            {!estado.sharer
+            {!sharer
               ? 'A vez tá livre'
               : souDono
                 ? 'Você no comando'
-                : `${nomeDe(estado.sharer.identity, estado.sharer.nome)} no comando`}
+                : `${nomeDe(sharer.identity, sharer.nome)} no comando`}
           </p>
         </div>
-        <button
-          onClick={() => navigator.clipboard.writeText(window.location.href)}
-          className="btn-fantasma shrink-0 px-3 py-2 text-xs"
-        >
-          Copiar link da sala
-        </button>
+        <BotaoCopiar />
       </div>
 
-      {meuPedido && estado.sharer && (
+      {meuPedido && sharer && (
         <AguardandoResposta
-          dono={nomeDe(estado.sharer.identity, estado.sharer.nome)}
+          dono={nomeDe(sharer.identity, sharer.nome)}
           expiraEm={meuPedido.expiraEm}
           aoExpirar={aoExpirar}
         />
@@ -200,7 +220,10 @@ export function SalaConectada({
         </p>
       )}
       {aviso && (
-        <p className="chanfro border border-wait/40 bg-wait/10 px-3 py-2 font-mono text-xs text-wait">
+        <p
+          role="status"
+          className="chanfro border border-wait/40 bg-wait/10 px-3 py-2 font-mono text-xs text-wait"
+        >
           {aviso}
         </p>
       )}

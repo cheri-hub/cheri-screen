@@ -35,7 +35,9 @@ export function AguardandoResposta({
   }, [expiraEm, aoExpirar])
 
   return (
-    <div className="chanfro anima-hud flex items-center gap-3 border border-wait/50 bg-wait/10 px-4 py-2.5">
+    <div
+      role="status"
+      className="chanfro anima-hud flex items-center gap-3 border border-wait/50 bg-wait/10 px-4 py-2.5">
       <span className="font-mono text-2xl font-bold leading-none text-wait">
         {restante}s
       </span>
