@@ -56,7 +56,7 @@ Cliente Web (navegador)
     ↓ wss://cheri-screen.seudominio.com.br  (origin puro; o cliente anexa /rtc/v1)
 Nginx (443 SSL)
     ├─ location /            → web/dist (estático, SPA)
-    ├─ location /api/        → 127.0.0.1:3010  (token-service, tira o prefixo)
+    ├─ location /api/        → 127.0.0.1:3000  (token-service, tira o prefixo)
     └─ location /rtc         → 127.0.0.1:7880  (upgrade WebSocket, pega /rtc e /rtc/v1)
 LiveKit SFU (7880 signalling)
     ↓ UDP 50000–50100 (mídia)  ·  TCP 7881 (contingência)
@@ -245,24 +245,22 @@ o **IP público** (não `172.x` de bridge docker) e `connectionType: udp`.
 
 Pré-requisito: `.env` configurado com as chaves do LiveKit.
 
-O repositório na VPS **não tem remote git** — o código é transferido por
-`tar | ssh` da máquina local:
+O repositório na VPS **não tem remote git** — o código vai por `tar | ssh`. O script
+cuida de tudo (envia `web`, `token-service`, `livekit`, `nginx` e o compose; constrói o
+front na VPS; sobe os containers; recarrega o nginx). Ele nunca apaga nada lá nem toca
+no `.env` da VPS:
 
 ```bash
-# da máquina local, na raiz do repo
-tar czf - --exclude=node_modules --exclude=dist web docker-compose.yml \
-  | ssh SEU_VPS 'cd /opt/cheri-share && tar xzf -'
+# da máquina local, na raiz do repo (Linux, macOS, WSL ou Git Bash)
+DEPLOY_HOST=usuario@minha-vps DEPLOY_DIR=/opt/cheri-share ./scripts/deploy.sh
 ```
 
-Na VPS, reconstrua o front e suba os containers:
+`web/dist` é servido estático pelo nginx — rebuildou, já está no ar, sem restart. O
+container do token-service tem healthcheck em `/health` (`docker compose ps` mostra
+`healthy`).
 
-```bash
-cd /opt/cheri-share/web && npm ci && npm run build   # gera web/dist, servido direto pelo nginx
-cd /opt/cheri-share && docker compose up -d           # livekit + token-service
-sudo nginx -t && sudo systemctl reload nginx
-```
-
-`web/dist` é servido estático pelo nginx — rebuildou, já está no ar, sem restart.
+A CI (`.github/workflows/ci.yml`) roda build, lint e testes dos dois pacotes em todo
+push na `main` e em PRs. O e2e do Playwright fica de fora, porque exige a pilha no ar.
 
 ### Nginx
 
@@ -336,6 +334,15 @@ Reabra:
 ```bash
 sudo ufw allow 50000:50100/udp && sudo ufw reload
 ```
+
+## Redes que bloqueiam UDP (TURN)
+
+Hoje o TURN está desligado: quem tem UDP bloqueado cai na contingência TCP da `7881`,
+e redes corporativas que só deixam passar 443 podem não conectar. Se isso virar
+problema, o LiveKit tem TURN embutido (`turn:` em `livekit/livekit.yaml`, há um bloco
+comentado de exemplo). Ele exige um domínio próprio para o TURN, certificado TLS e
+abrir `5349/tcp` (TURN/TLS) e a faixa UDP do relay no firewall — por isso não vem
+ligado: é decisão de infraestrutura.
 
 ## Métricas
 
