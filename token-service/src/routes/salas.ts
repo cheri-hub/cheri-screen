@@ -34,6 +34,13 @@ export function registrarRotasDeSala(app: FastifyInstance): void {
     return { id };
   });
 
+  app.get<{ Params: { id: string } }>('/rooms/:id', async (req) => {
+    const { id } = req.params;
+    if (!(await salaExiste(id))) return { existe: false, participantes: 0 };
+    const participantes = await api.room.listParticipants(id);
+    return { existe: true, participantes: participantes.length };
+  });
+
   app.post<{
     Params: { id: string };
     Body: { identity: string; apelido: string };
@@ -59,6 +66,7 @@ export function registrarRotasDeSala(app: FastifyInstance): void {
       canSubscribe: true,
       canPublish: false,
       canPublishData: true,
+      canUpdateOwnMetadata: true,
     });
 
     return { token: await at.toJwt(), wsUrl: `wss://${config.publicHost}` };
