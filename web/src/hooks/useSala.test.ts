@@ -6,7 +6,11 @@ import { useSala } from './useSala'
 const api = vi.hoisted(() => ({ pedirToken: vi.fn() }))
 const h = vi.hoisted(() => ({
   connect: vi.fn(),
-  instances: [] as { emit: (e: string) => void }[],
+  instances: [] as {
+    emit: (e: string) => void
+    localParticipant: { name: string; identity: string }
+    remoteParticipants: Map<string, { identity: string; name: string }>
+  }[],
 }))
 
 vi.mock('../lib/api', async (importOriginal) => ({
@@ -18,8 +22,8 @@ vi.mock('livekit-client', async (importOriginal) => {
   const actual = await importOriginal<typeof import('livekit-client')>()
   class FakeRoom {
     private ouvintes = new Map<string, ((...a: unknown[]) => void)[]>()
-    localParticipant = { name: 'você' }
-    remoteParticipants = new Map()
+    localParticipant = { name: 'Ana', identity: 'id-1' }
+    remoteParticipants = new Map<string, { identity: string; name: string }>()
     constructor() {
       h.instances.push(this)
     }
@@ -93,5 +97,68 @@ describe('useSala — desfechos da conexão', () => {
     })
     expect(result.current.estado).toBe('erro')
     expect(result.current.reconectando).toBe(false)
+  })
+
+  it('lista local e remotos como Participante e marca só o próprio como eu', async () => {
+    api.pedirToken.mockResolvedValue({ token: 't', wsUrl: 'wss://x' })
+    h.connect.mockResolvedValue(undefined)
+    const { result } = renderHook(() => useSala('s1', 'Ana'))
+    await waitFor(() => expect(result.current.estado).toBe('conectado'))
+
+    act(() => {
+      h.instances[0].remoteParticipants.set('id-2', { identity: 'id-2', name: 'Ana' })
+      h.instances[0].emit(RoomEvent.ParticipantConnected)
+    })
+
+    expect(result.current.participantes).toEqual([
+      { identity: 'id-1', nome: 'Ana', eu: true },
+      { identity: 'id-2', nome: 'Ana', eu: false },
+    ])
+  })
+
+  it('ParticipantNameChanged atualiza o nome na lista', async () => {
+    api.pedirToken.mockResolvedValue({ token: 't', wsUrl: 'wss://x' })
+    h.connect.mockResolvedValue(undefined)
+    const { result } = renderHook(() => useSala('s1', 'Ana'))
+    await waitFor(() => expect(result.current.estado).toBe('conectado'))
+
+    act(() => {
+      h.instances[0].localParticipant.name = 'Ana Nova'
+      h.instances[0].emit(RoomEvent.ParticipantNameChanged)
+    })
+
+    expect(result.current.participantes[0]).toEqual({
+      identity: 'id-1',
+      nome: 'Ana Nova',
+      eu: true,
+    })
+  })
+
+  it('trocar o apelido não reconecta', async () => {
+    api.pedirToken.mockResolvedValue({ token: 't', wsUrl: 'wss://x' })
+    h.connect.mockResolvedValue(undefined)
+    const { result, rerender } = renderHook(({ a }) => useSala('s1', a), {
+      initialProps: { a: 'Ana' },
+    })
+    await waitFor(() => expect(result.current.estado).toBe('conectado'))
+
+    rerender({ a: 'Ana Nova' })
+
+    expect(h.connect).toHaveBeenCalledTimes(1)
+    expect(h.instances).toHaveLength(1)
+  })
+
+  it('recarregar() tenta de novo depois de expirada', async () => {
+    api.pedirToken.mockRejectedValueOnce(
+      Object.assign(new Error('falha'), { status: 404 }),
+    )
+    const { result } = renderHook(() => useSala('s1', 'Ana'))
+    await waitFor(() => expect(result.current.estado).toBe('expirada'))
+
+    api.pedirToken.mockResolvedValue({ token: 't', wsUrl: 'wss://x' })
+    h.connect.mockResolvedValue(undefined)
+    act(() => result.current.recarregar())
+
+    await waitFor(() => expect(result.current.estado).toBe('conectado'))
   })
 })

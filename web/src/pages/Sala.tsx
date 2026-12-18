@@ -1,11 +1,10 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 import { useParams } from 'react-router-dom'
 import { Room, RoomEvent } from 'livekit-client'
-import { useSala } from '../hooks/useSala'
+import { useSala, type Participante } from '../hooks/useSala'
 import { useTakeover } from '../hooks/useTakeover'
 import { obterApelido, salvarApelido } from '../lib/identidade'
 import { AguardandoResposta } from '../components/AguardandoResposta'
-import { ModalApelido } from '../components/ModalApelido'
 import { Medidor } from '../components/Medidor'
 import { Participantes } from '../components/Participantes'
 import { PedidoDeVez } from '../components/PedidoDeVez'
@@ -41,15 +40,12 @@ export function Sala() {
   const [apelido, setApelido] = useState(obterApelido)
   const { room, estado, participantes, reconectando } = useSala(id, apelido)
 
-  if (!apelido) {
-    return (
-      <ModalApelido
-        aoConfirmar={(a) => {
-          salvarApelido(a)
-          setApelido(a)
-        }}
-      />
-    )
+  // Renomear vale na hora para todos e não reconecta: só atualiza o nome do
+  // participante local no LiveKit (o token da conexão inicial já foi emitido).
+  function aoRenomear(nome: string) {
+    const salvo = salvarApelido(nome)
+    setApelido(salvo)
+    void room?.localParticipant.setName(salvo)
   }
 
   if (estado === 'expirada') return <SalaExpirada />
@@ -86,6 +82,7 @@ export function Sala() {
             salaId={id}
             apelido={apelido}
             participantes={participantes}
+            aoRenomear={aoRenomear}
           />
         )}
       </div>
@@ -97,7 +94,8 @@ type SalaConectadaProps = {
   room: Room
   salaId: string
   apelido: string
-  participantes: string[]
+  participantes: Participante[]
+  aoRenomear: (nome: string) => void
 }
 
 export function SalaConectada({
@@ -105,6 +103,7 @@ export function SalaConectada({
   salaId,
   apelido,
   participantes,
+  aoRenomear,
 }: SalaConectadaProps) {
   const {
     estado,
@@ -117,6 +116,11 @@ export function SalaConectada({
     aoCompartilhar,
     aoExpirar,
   } = useTakeover(room, salaId, apelido)
+
+  // Nome vigente por identity (renomear não reescreve o estado da vez);
+  // sem o participante na lista, cai no nome gravado no pedido.
+  const nomeDe = (identity: string, fallback: string) =>
+    participantes.find((p) => p.identity === identity)?.nome ?? fallback
 
   const progresso = useProgressoPedido(estado.pending?.expiraEm)
 
@@ -148,7 +152,7 @@ export function SalaConectada({
     <div className="space-y-4">
       {pedemMinhaVez && (
         <PedidoDeVez
-          nome={pedemMinhaVez.nome}
+          nome={nomeDe(pedemMinhaVez.identity, pedemMinhaVez.nome)}
           aoResponder={(aceita) => void responder(aceita)}
         />
       )}
@@ -176,7 +180,7 @@ export function SalaConectada({
               ? 'A vez tá livre'
               : souDono
                 ? 'Você no comando'
-                : `${estado.sharer.nome} no comando`}
+                : `${nomeDe(estado.sharer.identity, estado.sharer.nome)} no comando`}
           </p>
         </div>
         <button
@@ -189,14 +193,14 @@ export function SalaConectada({
 
       {meuPedido && estado.sharer && (
         <AguardandoResposta
-          dono={estado.sharer.nome}
+          dono={nomeDe(estado.sharer.identity, estado.sharer.nome)}
           expiraEm={meuPedido.expiraEm}
           aoExpirar={aoExpirar}
         />
       )}
       {estado.pending && !meuPedido && !souDono && (
         <p className="font-mono text-xs text-ink-dim">
-          {estado.pending.nome} pediu a vez de compartilhar.
+          {nomeDe(estado.pending.identity, estado.pending.nome)} pediu a vez de compartilhar.
         </p>
       )}
       {aviso && (
@@ -216,7 +220,7 @@ export function SalaConectada({
         <SeletorPerfil aoCompartilhar={aoCompartilhar} />
       )}
 
-      <Participantes nomes={participantes} />
+      <Participantes participantes={participantes} aoRenomear={aoRenomear} />
 
       <footer className="pt-2">
         <Medidor />

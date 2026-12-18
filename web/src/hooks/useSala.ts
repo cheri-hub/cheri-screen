@@ -1,18 +1,29 @@
-import { useEffect, useState } from 'react'
-import { Room, RoomEvent, type RemoteParticipant } from 'livekit-client'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Room, RoomEvent } from 'livekit-client'
 import { pedirToken } from '../lib/api'
 import { obterIdentidade } from '../lib/identidade'
 
+export type Participante = { identity: string; nome: string; eu: boolean }
+
 export type EstadoConexao = 'conectando' | 'conectado' | 'expirada' | 'erro'
 
-export function useSala(salaId: string, apelido: string | null) {
+/**
+ * Conecta uma vez por sala. O apelido só entra no token da conexão inicial;
+ * trocas posteriores vão por `localParticipant.setName`, sem reconectar.
+ */
+export function useSala(salaId: string, apelidoInicial: string) {
   const [room, setRoom] = useState<Room | null>(null)
   const [estado, setEstado] = useState<EstadoConexao>('conectando')
-  const [participantes, setParticipantes] = useState<string[]>([])
+  const [participantes, setParticipantes] = useState<Participante[]>([])
   const [reconectando, setReconectando] = useState(false)
+  const [tentativa, setTentativa] = useState(0)
+  const apelidoRef = useRef(apelidoInicial)
+  const recarregar = useCallback(() => {
+    setEstado('conectando')
+    setTentativa((n) => n + 1)
+  }, [])
 
   useEffect(() => {
-    if (!apelido) return
     let cancelado = false
     const sala = new Room({
       adaptiveStream: true,
@@ -20,16 +31,21 @@ export function useSala(salaId: string, apelido: string | null) {
     })
 
     function atualizarParticipantes() {
-      const remotos = [...sala.remoteParticipants.values()] as RemoteParticipant[]
+      const eu = sala.localParticipant
       setParticipantes([
-        sala.localParticipant.name ?? 'você',
-        ...remotos.map((p) => p.name ?? p.identity),
+        { identity: eu.identity, nome: eu.name || 'você', eu: true },
+        ...[...sala.remoteParticipants.values()].map((p) => ({
+          identity: p.identity,
+          nome: p.name || p.identity,
+          eu: false,
+        })),
       ])
     }
 
     sala
       .on(RoomEvent.ParticipantConnected, atualizarParticipantes)
       .on(RoomEvent.ParticipantDisconnected, atualizarParticipantes)
+      .on(RoomEvent.ParticipantNameChanged, atualizarParticipantes)
       .on(RoomEvent.Connected, atualizarParticipantes)
       .on(RoomEvent.Reconnecting, () => setReconectando(true))
       .on(RoomEvent.Reconnected, () => setReconectando(false))
@@ -44,7 +60,7 @@ export function useSala(salaId: string, apelido: string | null) {
 
     ;(async () => {
       try {
-        const { token, wsUrl } = await pedirToken(salaId, obterIdentidade(), apelido)
+        const { token, wsUrl } = await pedirToken(salaId, obterIdentidade(), apelidoRef.current)
         await sala.connect(wsUrl, token)
         if (cancelado) return
         setRoom(sala)
@@ -60,7 +76,7 @@ export function useSala(salaId: string, apelido: string | null) {
       setReconectando(false)
       sala.disconnect()
     }
-  }, [salaId, apelido])
+  }, [salaId, tentativa])
 
-  return { room, estado, participantes, reconectando }
+  return { room, estado, participantes, reconectando, recarregar }
 }
