@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom'
 import { Room, RoomEvent } from 'livekit-client'
 import { useSala, type Participante } from '../hooks/useSala'
 import { useTakeover } from '../hooks/useTakeover'
+import { useTituloAba } from '../hooks/useTituloAba'
 import { donoAusente } from '../lib/vez'
 import { obterApelido, salvarApelido } from '../lib/identidade'
 import { AguardandoResposta } from '../components/AguardandoResposta'
@@ -128,6 +129,11 @@ export function SalaConectada({
     if (meuPedido && estado.sharer && !sharer) aoExpirar()
   }, [meuPedido, estado.sharer, sharer, aoExpirar])
 
+  useTituloAba(
+    salaId,
+    pedemMinhaVez ? nomeDe(pedemMinhaVez.identity, pedemMinhaVez.nome) : null,
+  )
+
   const progresso = useProgressoPedido(estado.pending?.expiraEm)
 
   useEffect(() => {
@@ -159,6 +165,7 @@ export function SalaConectada({
       {pedemMinhaVez && (
         <PedidoDeVez
           nome={nomeDe(pedemMinhaVez.identity, pedemMinhaVez.nome)}
+          expiraEm={pedemMinhaVez.expiraEm}
           aoResponder={(aceita) => void responder(aceita)}
         />
       )}
@@ -210,7 +217,10 @@ export function SalaConectada({
         </p>
       )}
       {aviso && (
-        <p className="chanfro border border-wait/40 bg-wait/10 px-3 py-2 font-mono text-xs text-wait">
+        <p
+          role="status"
+          className="chanfro border border-wait/40 bg-wait/10 px-3 py-2 font-mono text-xs text-wait"
+        >
           {aviso}
         </p>
       )}
