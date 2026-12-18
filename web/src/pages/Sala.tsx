@@ -7,6 +7,7 @@ import { useTituloAba } from '../hooks/useTituloAba'
 import { donoAusente } from '../lib/vez'
 import { obterApelido, salvarApelido } from '../lib/identidade'
 import { AguardandoResposta } from '../components/AguardandoResposta'
+import { BotaoCopiar } from '../components/BotaoCopiar'
 import { Medidor } from '../components/Medidor'
 import { Participantes } from '../components/Participantes'
 import { PedidoDeVez } from '../components/PedidoDeVez'
@@ -73,9 +74,16 @@ export function Sala() {
           <p className="hud-label animate-pulse">Conectando…</p>
         )}
         {estado === 'erro' && (
-          <p className="chanfro border border-danger/40 bg-danger/10 px-3 py-2 font-mono text-sm text-danger">
-            Serviço indisponível. Tenta de novo em instantes.
-          </p>
+          <div className="chanfro flex items-center justify-between gap-3 border border-danger/40 bg-danger/10 px-3 py-2 font-mono text-sm text-danger">
+            <p>Serviço indisponível. Tenta de novo em instantes.</p>
+            <button
+              type="button"
+              onClick={recarregar}
+              className="btn-fantasma shrink-0 px-3 py-1.5 text-xs"
+            >
+              Tentar de novo
+            </button>
+          </div>
         )}
         {estado === 'conectado' && room && (
           <SalaConectada
@@ -196,12 +204,7 @@ export function SalaConectada({
                 : `${nomeDe(sharer.identity, sharer.nome)} no comando`}
           </p>
         </div>
-        <button
-          onClick={() => navigator.clipboard.writeText(window.location.href)}
-          className="btn-fantasma shrink-0 px-3 py-2 text-xs"
-        >
-          Copiar link da sala
-        </button>
+        <BotaoCopiar />
       </div>
 
       {meuPedido && sharer && (

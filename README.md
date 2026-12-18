@@ -21,6 +21,11 @@ em Fastify, e um front em React.
 - **Entrada sem barreira.** Nome da sala e apelido são opcionais (sorteados quando
   vazios). Nome digitado precisa de pelo menos 5 letras ou números; se já existir,
   você entra nela. Link de sala que sumiu oferece recriar com o mesmo nome.
+- **Quem transmite se vê.** O player mostra a própria tela (sempre muda, sem eco)
+  com a etiqueta "você está no ar". Quem assiste tem mudo e volume (lembrados no
+  navegador); se o navegador bloquear o áudio, aparece "Toque para ativar o som".
+- **Pedido de vez percebido.** O modal conta os 30 s e, com a aba em segundo plano, o
+  título pisca "🔔 Fulano pediu a vez". Dono que saiu da sala deixa a vez livre na hora.
 - **A moldura conta a história.** Ela muda de cor conforme a vez: magenta é você,
   ciano são os outros, lima é "no ar", e um arco âmbar corre os 30s de um pedido.
 
