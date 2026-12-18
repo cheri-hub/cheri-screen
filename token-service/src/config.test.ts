@@ -20,6 +20,15 @@ describe('lerConfig', () => {
     expect(c.urlConsumo).toBe('http://127.0.0.1:6789/metrics');
   });
 
+  it('o padrão de métrica de consumo é a série que existe no LiveKit 1.8–1.13', () => {
+    const c = lerConfig({
+      LIVEKIT_API_KEY: 'k',
+      LIVEKIT_API_SECRET: 's',
+      PUBLIC_HOST: 'share.exemplo.com',
+    });
+    expect(c.metricaConsumo).toBe('livekit_packet_bytes{direction="outgoing"');
+  });
+
   it('deixa a URL de métricas ser trocada por USAGE_URL', () => {
     const c = lerConfig({
       LIVEKIT_API_KEY: 'k',
