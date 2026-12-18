@@ -29,7 +29,7 @@ const AVISO_LIVRE = 'A vez ficou livre, pedindo de novo…'
  * são publicadas assim que `souDono` fica verdadeiro por qualquer caminho —
  * resposta própria, cessão via metadata ou reenvio após os 30s.
  */
-export function useTakeover(room: Room, salaId: string, apelido: string) {
+export function useTakeover(room: Room, salaId: string) {
   const eu = obterIdentidade()
   const vez = useVez(room, salaId)
   const { estado, souDono, meuPedido, pedir, liberar } = vez
@@ -74,7 +74,7 @@ export function useTakeover(room: Room, salaId: string, apelido: string) {
     if (!tracksRef.current) return
     let decisao: Decisao
     try {
-      decisao = await pedir(apelido)
+      decisao = await pedir()
     } catch {
       // token-service ou floor fora do ar: não trava, só avisa.
       descartarTracks()
@@ -92,7 +92,7 @@ export function useTakeover(room: Room, salaId: string, apelido: string) {
       setAviso(AVISO_FALHA)
     }
     // 'recusado' | 'liberado': o listener da metadata cuida do aviso e do descarte.
-  }, [pedir, apelido, publicarTracks, descartarTracks])
+  }, [pedir, publicarTracks, descartarTracks])
 
   const aoCompartilhar = useCallback(
     async (perfil: Perfil, alta: boolean, preferirAv1: boolean) => {

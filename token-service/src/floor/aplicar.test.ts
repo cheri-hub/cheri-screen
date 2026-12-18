@@ -1,3 +1,4 @@
+import { AccessToken } from 'livekit-server-sdk';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mockRoom = {
@@ -14,6 +15,12 @@ const { aplicar } = await import('./aplicar.js');
 const { criarApp } = await import('../app.js');
 
 const SALA = 'sala-1';
+
+async function tokenDe(identity: string): Promise<string> {
+  const at = new AccessToken('test-key', 'test-secret', { identity, name: identity, ttl: '1h' });
+  at.addGrant({ roomJoin: true, room: SALA });
+  return at.toJwt();
+}
 
 describe('aplicar', () => {
   beforeEach(() => {
@@ -94,7 +101,8 @@ describe('aplicar', () => {
     const r = await app.inject({
       method: 'POST',
       url: `/rooms/${SALA}/floor/answer`,
-      payload: { identity: 'pedro', aceita: true },
+      headers: { authorization: `Bearer ${await tokenDe('pedro')}` },
+      payload: { aceita: true },
     });
 
     expect(r.statusCode).toBe(403);

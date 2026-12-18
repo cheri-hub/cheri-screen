@@ -121,6 +121,31 @@ describe('rotas de sala', () => {
     expect(grant.video.canUpdateOwnMetadata).toBe(true);
   });
 
+  it.each([
+    ['apelido só com espaços', { identity: 'i1', apelido: '   ' }],
+    ['apelido com 25 caracteres', { identity: 'i1', apelido: 'a'.repeat(25) }],
+    ['identity com espaço', { identity: 'i 1', apelido: 'Ana' }],
+    ['identity com barra', { identity: 'a/b', apelido: 'Ana' }],
+    ['identity com 65 caracteres', { identity: 'a'.repeat(65), apelido: 'Ana' }],
+    ['apelido não-string', { identity: 'i1', apelido: 123 }],
+  ])('/token rejeita %s com 400', async (_n, payload) => {
+    mockRoom.listRooms.mockResolvedValue([{ name: 'sala-1' }]);
+    const app = criarApp();
+    const r = await app.inject({ method: 'POST', url: '/rooms/sala-1/token', payload });
+    expect(r.statusCode).toBe(400);
+    expect(r.json()).toEqual({ erro: 'dados-incompletos' });
+  });
+
+  it('/token apara o apelido antes de gravar no token', async () => {
+    mockRoom.listRooms.mockResolvedValue([{ name: 'sala-1' }]);
+    const app = criarApp();
+    const r = await app.inject({
+      method: 'POST', url: '/rooms/sala-1/token', payload: { identity: 'i1', apelido: '  Ana  ' },
+    });
+    const claims = JSON.parse(Buffer.from(r.json().token.split('.')[1], 'base64').toString());
+    expect(claims.name).toBe('Ana');
+  });
+
   it('responde 400 quando falta identity ou apelido no corpo', async () => {
     const app = criarApp();
 

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { criarSala, pedirToken, pedirVez, statusSala } from './api'
+import { criarSala, liberarVez, pedirToken, pedirVez, responderVez, statusSala } from './api'
 
 function respostaOk(corpo: unknown): Response {
   return {
@@ -49,16 +49,45 @@ describe('post com corpo', () => {
     expect(JSON.parse(init.body)).toEqual({ identity: 'id-1', apelido: 'Ana' })
   })
 
-  it('pedirVez envia content-type application/json e body JSON', async () => {
-    fetchMock.mockResolvedValue(respostaOk({ decisao: { resultado: 'ocupado' } }))
+  it('pedirVez envia o token da sala em Authorization e corpo vazio', async () => {
+    fetchMock.mockResolvedValueOnce(respostaOk({ token: 'jwt-1', wsUrl: 'wss://x' }))
+    await pedirToken('sala-1', 'id-1', 'Ana')
+    fetchMock.mockResolvedValueOnce(respostaOk({ decisao: { resultado: 'ocupado' } }))
 
-    await pedirVez('sala-1', 'id-1', 'Ana')
+    await pedirVez('sala-1')
 
-    const [url, init] = fetchMock.mock.calls[0]
+    const [url, init] = fetchMock.mock.calls[1]
     expect(url).toBe('/api/rooms/sala-1/floor/request')
     expect(init.method).toBe('POST')
-    expect(init.headers).toEqual({ 'content-type': 'application/json' })
-    expect(JSON.parse(init.body)).toEqual({ identity: 'id-1', nome: 'Ana' })
+    expect(init.headers).toEqual({
+      'content-type': 'application/json',
+      authorization: 'Bearer jwt-1',
+    })
+    expect(JSON.parse(init.body)).toEqual({})
+  })
+
+  it('responderVez manda só { aceita } e liberarVez corpo vazio, ambos com o token', async () => {
+    fetchMock.mockResolvedValueOnce(respostaOk({ token: 'jwt-2', wsUrl: 'wss://x' }))
+    await pedirToken('sala-2', 'id-1', 'Ana')
+    fetchMock.mockResolvedValue(respostaOk({ decisao: { resultado: 'recusado' } }))
+
+    await responderVez('sala-2', true)
+    await liberarVez('sala-2')
+
+    const [urlA, initA] = fetchMock.mock.calls[1]
+    expect(urlA).toBe('/api/rooms/sala-2/floor/answer')
+    expect(JSON.parse(initA.body)).toEqual({ aceita: true })
+    expect(initA.headers.authorization).toBe('Bearer jwt-2')
+    const [urlB, initB] = fetchMock.mock.calls[2]
+    expect(urlB).toBe('/api/rooms/sala-2/floor/release')
+    expect(JSON.parse(initB.body)).toEqual({})
+    expect(initB.headers.authorization).toBe('Bearer jwt-2')
+  })
+
+  it('sem token guardado para a sala, não envia Authorization', async () => {
+    fetchMock.mockResolvedValue(respostaOk({ decisao: { resultado: 'ocupado' } }))
+    await pedirVez('sala-sem-token')
+    expect(fetchMock.mock.calls[0][1].headers).toEqual({ 'content-type': 'application/json' })
   })
 })
 

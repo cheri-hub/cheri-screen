@@ -64,7 +64,7 @@ function salaFalsa() {
 }
 
 function montar(sala: ReturnType<typeof salaFalsa>) {
-  return renderHook(() => useTakeover(sala as unknown as Room, 's1', 'Pedro'))
+  return renderHook(() => useTakeover(sala as unknown as Room, 's1'))
 }
 
 function metadata(sharer: unknown, pending: unknown): string {
@@ -96,7 +96,7 @@ describe('useTakeover — ramos da disputa da vez', () => {
     })
 
     expect(lk.createLocalScreenTracks).toHaveBeenCalled()
-    expect(api.pedirVez).toHaveBeenCalledWith('s1', EU, 'Pedro')
+    expect(api.pedirVez).toHaveBeenCalledWith('s1')
     await waitFor(() =>
       expect(result.current.aviso).toBe('Já tem alguém na fila, tenta em instantes.'),
     )
