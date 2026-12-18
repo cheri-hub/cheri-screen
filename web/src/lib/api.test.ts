@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { criarSala, pedirToken, pedirVez } from './api'
+import { criarSala, pedirToken, pedirVez, statusSala } from './api'
 
 function respostaOk(corpo: unknown): Response {
   return {
@@ -67,5 +67,23 @@ describe('erro HTTP', () => {
     fetchMock.mockResolvedValue({ ok: false, status: 400 } as Response)
 
     await expect(criarSala('festa')).rejects.toMatchObject({ status: 400 })
+  })
+})
+
+describe('statusSala', () => {
+  it('faz GET em /api/rooms/:id e devolve o status', async () => {
+    fetchMock.mockResolvedValue(respostaOk({ existe: true, participantes: 2 }))
+
+    const status = await statusSala('festa-de-sexta')
+
+    expect(status).toEqual({ existe: true, participantes: 2 })
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe('/api/rooms/festa-de-sexta')
+    expect(init?.method ?? 'GET').toBe('GET')
+  })
+
+  it('rejeita quando a resposta não é ok', async () => {
+    fetchMock.mockResolvedValue({ ok: false, status: 500, json: async () => ({}) } as Response)
+    await expect(statusSala('x')).rejects.toBeTruthy()
   })
 })

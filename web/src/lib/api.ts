@@ -10,6 +10,16 @@ async function post<T>(caminho: string, corpo: unknown): Promise<T> {
   return r.json() as Promise<T>
 }
 
+async function get<T>(caminho: string): Promise<T> {
+  const r = await fetch(`/api${caminho}`)
+  if (!r.ok) throw Object.assign(new Error('falha'), { status: r.status })
+  return r.json() as Promise<T>
+}
+
+export type StatusSala = { existe: boolean; participantes: number }
+
+export const statusSala = (id: string) => get<StatusSala>(`/rooms/${id}`)
+
 export const criarSala = (nome: string) =>
   post<{ id: string }>('/rooms', { nome }).then((r) => r.id)
 
