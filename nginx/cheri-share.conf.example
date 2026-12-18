@@ -7,6 +7,22 @@ server {
     root /caminho/para/cheri-share/web/dist;
     index index.html;
 
+    gzip on;
+    gzip_types text/css application/javascript application/json image/svg+xml;
+
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy strict-origin-when-cross-origin always;
+    # Captura de tela só na própria origem (o app é o único que chama getDisplayMedia).
+    add_header Permissions-Policy "display-capture=(self)" always;
+
+    # Arquivos com hash no nome: cache longo. (add_header em location zera os
+    # headers do server, então repete os de segurança.)
+    location /assets/ {
+        expires 1y;
+        add_header Cache-Control "public, immutable";
+        add_header X-Content-Type-Options nosniff always;
+    }
+
     location / {
         try_files $uri $uri/ /index.html;
     }
@@ -14,6 +30,7 @@ server {
     location /api/ {
         proxy_pass http://127.0.0.1:3000/;
         proxy_set_header Host $host;
+        # O token-service limita por IP (trustProxy): precisa deste header.
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     }
 
