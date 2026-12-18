@@ -11,8 +11,10 @@ function salaFalsa() {
   const ouvintes = new Set<Ouvinte>()
   const sala = {
     metadata: undefined as string | undefined,
+    canPlaybackAudio: true,
     remoteParticipants: new Map(),
     localParticipant: {
+      trackPublications: new Map(),
       isScreenShareEnabled: false,
       setScreenShareEnabled: vi.fn(),
     },

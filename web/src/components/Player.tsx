@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Room, RoomEvent, Track, type RemoteTrack } from 'livekit-client'
+import {
+  Room,
+  RoomEvent,
+  Track,
+  type LocalTrackPublication,
+  type RemoteTrack,
+} from 'livekit-client'
+import { lerSom, salvarSom, type Som } from '../lib/som'
 
 function ehTela(fonte: Track.Source) {
   return (
@@ -20,7 +27,61 @@ export function Player({ room }: { room: Room }) {
   const ref = useRef<HTMLVideoElement>(null)
   const caixaRef = useRef<HTMLDivElement>(null)
   const [temVideo, setTemVideo] = useState(false)
+  const [local, setLocal] = useState(false)
   const [telaCheia, setTelaCheia] = useState(false)
+  const [som, setSom] = useState<Som>(lerSom)
+  const [somLiberado, setSomLiberado] = useState(room.canPlaybackAudio)
+
+  // Quem transmite vê só o vídeo local, sempre mudo (áudio local daria eco).
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    el.muted = local || som.mudo
+    el.volume = som.volume
+  }, [som, local, temVideo])
+
+  useEffect(() => {
+    const aoMudar = (tocando: boolean) => setSomLiberado(tocando)
+    room.on(RoomEvent.AudioPlaybackStatusChanged, aoMudar)
+    return () => {
+      room.off(RoomEvent.AudioPlaybackStatusChanged, aoMudar)
+    }
+  }, [room])
+
+  // Prévia local: anexa o vídeo da própria tela (nunca o áudio).
+  useEffect(() => {
+    const el = ref.current
+    const ehVideoLocal = (p: LocalTrackPublication) =>
+      p.source === Track.Source.ScreenShare && !!p.track
+
+    function aoPublicar(pub: LocalTrackPublication) {
+      if (!ehVideoLocal(pub) || !el) return
+      pub.track!.attach(el)
+      setLocal(true)
+      setTemVideo(true)
+    }
+    function aoDespublicar(pub: LocalTrackPublication) {
+      if (pub.source !== Track.Source.ScreenShare) return
+      pub.track?.detach()
+      setLocal(false)
+      setTemVideo(false)
+    }
+
+    for (const pub of room.localParticipant?.trackPublications.values() ?? []) {
+      aoPublicar(pub as LocalTrackPublication)
+    }
+    room.on(RoomEvent.LocalTrackPublished, aoPublicar)
+    room.on(RoomEvent.LocalTrackUnpublished, aoDespublicar)
+    return () => {
+      room.off(RoomEvent.LocalTrackPublished, aoPublicar)
+      room.off(RoomEvent.LocalTrackUnpublished, aoDespublicar)
+    }
+  }, [room])
+
+  function mudarSom(proximo: Som) {
+    setSom(proximo)
+    salvarSom(proximo)
+  }
 
   useEffect(() => {
     const el = ref.current
@@ -99,6 +160,42 @@ export function Player({ room }: { room: Room }) {
           <p className="hud-label !tracking-[0.2em]">
             Ninguém está compartilhando agora
           </p>
+        </div>
+      )}
+      {temVideo && local && (
+        <p className="hud-label absolute left-3 top-3 bg-void/70 px-2 py-1 text-live">
+          ● você está no ar
+        </p>
+      )}
+      {temVideo && !local && !somLiberado && (
+        <button
+          type="button"
+          onClick={() => void room.startAudio()}
+          className="btn-cheri absolute left-1/2 top-3 -translate-x-1/2 px-4 py-2 text-xs"
+        >
+          Toque para ativar o som
+        </button>
+      )}
+      {temVideo && !local && (
+        <div className="absolute bottom-3 left-3 flex items-center gap-2 bg-void/70 px-2 py-1 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
+          <button
+            type="button"
+            onClick={() => mudarSom({ ...som, mudo: !som.mudo })}
+            aria-label={som.mudo ? 'Ativar som' : 'Silenciar'}
+            className="font-mono text-xs uppercase tracking-[0.14em] text-ink"
+          >
+            {som.mudo ? 'som off' : 'som on'}
+          </button>
+          <input
+            type="range"
+            min={0}
+            max={1}
+            step={0.05}
+            value={som.volume}
+            aria-label="Volume"
+            onChange={(e) => mudarSom({ mudo: false, volume: Number(e.target.value) })}
+            className="w-24 accent-p1"
+          />
         </div>
       )}
       {temVideo && (
