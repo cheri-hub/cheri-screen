@@ -11,22 +11,23 @@ export function Home() {
   const navegar = useNavigate()
 
   const [apelido, setApelido] = useState(obterApelido)
-  const [status, setStatus] = useState<StatusSala | null>(null)
+  const [consulta, setConsulta] = useState<{ slug: string; status: StatusSala } | null>(null)
 
   const slug = slugify(nome)
   // Nome é opcional: vazio gera um aleatório. Digitado, precisa virar um slug válido.
+  // Só vale a resposta da consulta do slug que está no campo agora.
+  const status = consulta?.slug === slug ? consulta.status : null
   const nomeValido = nome.trim() === '' || slug.length >= TAMANHO_MIN
 
   // Dica "já existe · N na sala" / "vai criar": consulta com debounce e ignora
   // respostas de digitações antigas. Falha é silenciosa (é só uma dica).
   useEffect(() => {
-    setStatus(null)
     if (slug.length < TAMANHO_MIN) return
     let obsoleto = false
     const t = setTimeout(() => {
       statusSala(slug)
         .then((s) => {
-          if (!obsoleto) setStatus(s)
+          if (!obsoleto) setConsulta({ slug, status: s })
         })
         .catch(() => undefined)
     }, 300)

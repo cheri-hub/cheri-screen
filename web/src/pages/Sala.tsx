@@ -31,14 +31,13 @@ function useProgressoPedido(expiraEm: number | undefined): number {
   return expiraEm ? decorrido : 0
 }
 
-function codigoSala(id: string): string {
-  return id.replace(/[^a-z0-9]/gi, '').slice(0, 4).toUpperCase() || '····'
-}
-
 export function Sala() {
   const { id = '' } = useParams()
   const [apelido, setApelido] = useState(obterApelido)
-  const { room, estado, participantes, reconectando } = useSala(id, apelido)
+  const { room, estado, participantes, reconectando, recarregar } = useSala(
+    id,
+    apelido,
+  )
 
   // Renomear vale na hora para todos e não reconecta: só atualiza o nome do
   // participante local no LiveKit (o token da conexão inicial já foi emitido).
@@ -48,7 +47,7 @@ export function Sala() {
     void room?.localParticipant.setName(salvo)
   }
 
-  if (estado === 'expirada') return <SalaExpirada />
+  if (estado === 'expirada') return <SalaExpirada nome={id} aoCriada={recarregar} />
 
   return (
     <main className="min-h-screen px-4 py-5 sm:px-6">
@@ -59,7 +58,7 @@ export function Sala() {
             <span className="text-p2">Screen</span>
           </span>
           <span className="hud-label">
-            room ▸ <span className="text-ink">{codigoSala(id)}</span>
+            room ▸ <span className="text-ink">{id}</span>
           </span>
         </header>
 
