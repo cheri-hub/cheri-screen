@@ -37,7 +37,11 @@ function salaFalsa() {
 type P = { identity: string; nome: string; eu: boolean }
 function montar(
   sala: ReturnType<typeof salaFalsa>,
-  participantes: P[] = [{ identity: EU, nome: 'Pedro', eu: true }],
+  participantes: P[] = [
+    { identity: EU, nome: 'Pedro', eu: true },
+    { identity: 'ana', nome: 'Ana', eu: false },
+    { identity: 'joao', nome: 'João', eu: false },
+  ],
 ) {
   return render(
     <SalaConectada
@@ -116,17 +120,33 @@ describe('SalaConectada — ramos do takeover pela metadata', () => {
     expect(screen.queryByText('Aninha no comando')).not.toBeNull()
   })
 
-  it('sem o dono na lista, o HUD cai no nome do snapshot', () => {
+  it('dono que já saiu da sala: HUD mostra a vez livre, não o fantasma', () => {
     const sala = salaFalsa()
     montar(sala)
     act(() => {
       sala.emitir(
         JSON.stringify({
-          sharer: { identity: 'ana', nome: 'Ana', desde: 1 },
+          sharer: { identity: 'fantasma', nome: 'Fulano', desde: 1 },
           pending: null,
         }),
       )
     })
-    expect(screen.queryByText('Ana no comando')).not.toBeNull()
+    expect(screen.queryByText('A vez tá livre')).not.toBeNull()
+    expect(screen.queryByText('Fulano no comando')).toBeNull()
+  })
+
+  it('meu pedido contra dono que já saiu reenvia na hora', async () => {
+    const sala = salaFalsa()
+    montar(sala)
+    act(() => {
+      sala.emitir(
+        JSON.stringify({
+          sharer: { identity: 'fantasma', nome: 'Fulano', desde: 1 },
+          pending: { identity: EU, nome: 'Pedro', expiraEm: Date.now() + 30000 },
+        }),
+      )
+    })
+    // sem captura retida o reenvio é no-op; o que importa: a faixa de espera não aparece
+    expect(screen.queryByText(/Aguardando/)).toBeNull()
   })
 })

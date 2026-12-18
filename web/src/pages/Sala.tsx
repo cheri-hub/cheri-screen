@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom'
 import { Room, RoomEvent } from 'livekit-client'
 import { useSala, type Participante } from '../hooks/useSala'
 import { useTakeover } from '../hooks/useTakeover'
+import { donoAusente } from '../lib/vez'
 import { obterApelido, salvarApelido } from '../lib/identidade'
 import { AguardandoResposta } from '../components/AguardandoResposta'
 import { Medidor } from '../components/Medidor'
@@ -118,6 +119,15 @@ export function SalaConectada({
   const nomeDe = (identity: string, fallback: string) =>
     participantes.find((p) => p.identity === identity)?.nome ?? fallback
 
+  // Dono que saiu da sala ainda consta na metadata até o próximo evento do
+  // servidor: pra interface, a vez já está livre.
+  const sharer = donoAusente(estado.sharer, participantes) ? null : estado.sharer
+
+  // Meu pedido contra dono que já saiu: reenvia agora em vez de esperar os 30s.
+  useEffect(() => {
+    if (meuPedido && estado.sharer && !sharer) aoExpirar()
+  }, [meuPedido, estado.sharer, sharer, aoExpirar])
+
   const progresso = useProgressoPedido(estado.pending?.expiraEm)
 
   useEffect(() => {
@@ -138,7 +148,7 @@ export function SalaConectada({
     await room.localParticipant.setScreenShareEnabled(false)
   }
 
-  const turno = !estado.sharer
+  const turno = !sharer
     ? 'livre'
     : souDono
       ? 'voce-live'
@@ -166,17 +176,17 @@ export function SalaConectada({
       <div className="chanfro anima-hud flex items-center gap-3 border border-line bg-panel px-4 py-3">
         <span
           className={`h-2.5 w-2.5 shrink-0 rounded-full ${
-            estado.sharer ? 'ponto-live bg-live' : 'bg-ink-dim/40'
+            sharer ? 'ponto-live bg-live' : 'bg-ink-dim/40'
           }`}
         />
         <div className="min-w-0 flex-1">
-          <p className="hud-label">{estado.sharer ? 'no ar' : 'sofá livre'}</p>
+          <p className="hud-label">{sharer ? 'no ar' : 'sofá livre'}</p>
           <p className="truncate font-display text-lg font-bold uppercase leading-tight">
-            {!estado.sharer
+            {!sharer
               ? 'A vez tá livre'
               : souDono
                 ? 'Você no comando'
-                : `${nomeDe(estado.sharer.identity, estado.sharer.nome)} no comando`}
+                : `${nomeDe(sharer.identity, sharer.nome)} no comando`}
           </p>
         </div>
         <button
@@ -187,9 +197,9 @@ export function SalaConectada({
         </button>
       </div>
 
-      {meuPedido && estado.sharer && (
+      {meuPedido && sharer && (
         <AguardandoResposta
-          dono={nomeDe(estado.sharer.identity, estado.sharer.nome)}
+          dono={nomeDe(sharer.identity, sharer.nome)}
           expiraEm={meuPedido.expiraEm}
           aoExpirar={aoExpirar}
         />
