@@ -61,6 +61,29 @@ describe('rotas de sala', () => {
     expect(r.json()).toEqual({ id: 'festa' });
   });
 
+  it.each([{}, { nome: '   ' }])(
+    'gera um nome aleatório quando o nome vem vazio (%o)',
+    async (payload) => {
+      mockRoom.createRoom.mockResolvedValue({});
+      const app = criarApp();
+
+      const r = await app.inject({ method: 'POST', url: '/rooms', payload });
+
+      expect(r.statusCode).toBe(200);
+      const { id } = r.json();
+      expect(id).toMatch(/^[a-z]+-[a-z]+-\d{4}$/);
+      expect(mockRoom.createRoom).toHaveBeenCalledWith(
+        expect.objectContaining({ name: id }),
+      );
+    },
+  );
+
+  it('responde 400 para nome de 4 caracteres (mínimo é 5)', async () => {
+    const app = criarApp();
+    const r = await app.inject({ method: 'POST', url: '/rooms', payload: { nome: 'abcd' } });
+    expect(r.statusCode).toBe(400);
+  });
+
   it('responde 400 quando falta identity ou apelido no corpo', async () => {
     const app = criarApp();
 

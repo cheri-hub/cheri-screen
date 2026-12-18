@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { AccessToken } from 'livekit-server-sdk';
 import { api } from '../livekit.js';
 import { config } from '../config.js';
+import { gerarNomeSala } from '../lib/nomeAleatorio.js';
 import { TAMANHO_MIN, slugify } from '../lib/slugify.js';
 
 const EMPTY_TIMEOUT = 300;
@@ -15,7 +16,7 @@ export async function salaExiste(id: string): Promise<boolean> {
 export function registrarRotasDeSala(app: FastifyInstance): void {
   app.post<{ Body: { nome?: string } }>('/rooms', async (req, reply) => {
     const bruto = typeof req.body?.nome === 'string' ? req.body.nome : '';
-    const id = slugify(bruto);
+    const id = bruto.trim() === '' ? gerarNomeSala() : slugify(bruto);
     if (id.length < TAMANHO_MIN) {
       return reply.code(400).send({ erro: 'nome-invalido' });
     }

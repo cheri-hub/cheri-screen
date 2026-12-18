@@ -35,7 +35,7 @@ describe('slugify', () => {
   });
 
   it('TAMANHO_MIN marca o limite de validade', () => {
-    expect(slugify('ab').length).toBeLessThan(TAMANHO_MIN);
-    expect(slugify('abc').length).toBeGreaterThanOrEqual(TAMANHO_MIN);
+    expect(slugify('abcd').length).toBeLessThan(TAMANHO_MIN);
+    expect(slugify('abcde').length).toBeGreaterThanOrEqual(TAMANHO_MIN);
   });
 });
