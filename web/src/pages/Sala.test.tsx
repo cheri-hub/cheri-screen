@@ -41,7 +41,6 @@ function montar(
     <SalaConectada
       room={sala as unknown as Room}
       salaId="s1"
-      apelido="Pedro"
       participantes={participantes}
       aoRenomear={() => {}}
     />,

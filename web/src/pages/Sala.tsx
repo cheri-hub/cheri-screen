@@ -79,7 +79,6 @@ export function Sala() {
           <SalaConectada
             room={room}
             salaId={id}
-            apelido={apelido}
             participantes={participantes}
             aoRenomear={aoRenomear}
           />
@@ -92,7 +91,6 @@ export function Sala() {
 type SalaConectadaProps = {
   room: Room
   salaId: string
-  apelido: string
   participantes: Participante[]
   aoRenomear: (nome: string) => void
 }
@@ -100,7 +98,6 @@ type SalaConectadaProps = {
 export function SalaConectada({
   room,
   salaId,
-  apelido,
   participantes,
   aoRenomear,
 }: SalaConectadaProps) {
@@ -114,7 +111,7 @@ export function SalaConectada({
     aviso,
     aoCompartilhar,
     aoExpirar,
-  } = useTakeover(room, salaId, apelido)
+  } = useTakeover(room, salaId)
 
   // Nome vigente por identity (renomear não reescreve o estado da vez);
   // sem o participante na lista, cai no nome gravado no pedido.

@@ -49,17 +49,16 @@ export function useVez(room: Room | null, salaId: string) {
   const estado = useSyncExternalStore(assinar, obterEstado, () => VAZIO)
 
   const pedir = useCallback(
-    (nome: string): Promise<Decisao> =>
-      pedirVez(salaId, eu, nome).then((r) => r.decisao),
-    [salaId, eu],
+    (): Promise<Decisao> => pedirVez(salaId).then((r) => r.decisao),
+    [salaId],
   )
 
   const responder = useCallback(
-    (aceita: boolean) => responderVez(salaId, eu, aceita),
-    [salaId, eu],
+    (aceita: boolean) => responderVez(salaId, aceita),
+    [salaId],
   )
 
-  const liberar = useCallback(() => liberarVez(salaId, eu), [salaId, eu])
+  const liberar = useCallback(() => liberarVez(salaId), [salaId])
 
   // `estado` é referencialmente estável enquanto a metadata não muda, então
   // `meuPedido` também é — pode entrar em dependências de efeito sem oscilar.

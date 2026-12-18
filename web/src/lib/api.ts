@@ -1,9 +1,17 @@
 export type TokenResposta = { token: string; wsUrl: string }
 
-async function post<T>(caminho: string, corpo: unknown): Promise<T> {
+// Token da sala, guardado por pedirToken: as rotas da vez provam quem é você
+// por ele (o servidor não aceita identidade no corpo).
+const tokens = new Map<string, string>()
+
+async function post<T>(caminho: string, corpo: unknown, sala?: string): Promise<T> {
+  const token = sala ? tokens.get(sala) : undefined
   const r = await fetch(`/api${caminho}`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: {
+      'content-type': 'application/json',
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+    },
     body: JSON.stringify(corpo),
   })
   if (!r.ok) throw Object.assign(new Error('falha'), { status: r.status })
@@ -24,7 +32,10 @@ export const criarSala = (nome: string) =>
   post<{ id: string }>('/rooms', { nome }).then((r) => r.id)
 
 export const pedirToken = (sala: string, identity: string, apelido: string) =>
-  post<TokenResposta>(`/rooms/${sala}/token`, { identity, apelido })
+  post<TokenResposta>(`/rooms/${sala}/token`, { identity, apelido }).then((r) => {
+    tokens.set(sala, r.token)
+    return r
+  })
 
 export type Decisao =
   | { resultado: 'concedido'; para: string; revogarDe: string | null }
@@ -34,11 +45,11 @@ export type Decisao =
   | { resultado: 'liberado'; revogarDe: string }
   | { resultado: 'ignorado'; motivo: string }
 
-export const pedirVez = (sala: string, identity: string, nome: string) =>
-  post<{ decisao: Decisao }>(`/rooms/${sala}/floor/request`, { identity, nome })
+export const pedirVez = (sala: string) =>
+  post<{ decisao: Decisao }>(`/rooms/${sala}/floor/request`, {}, sala)
 
-export const responderVez = (sala: string, identity: string, aceita: boolean) =>
-  post<{ decisao: Decisao }>(`/rooms/${sala}/floor/answer`, { identity, aceita })
+export const responderVez = (sala: string, aceita: boolean) =>
+  post<{ decisao: Decisao }>(`/rooms/${sala}/floor/answer`, { aceita }, sala)
 
-export const liberarVez = (sala: string, identity: string) =>
-  post<{ decisao: Decisao }>(`/rooms/${sala}/floor/release`, { identity })
+export const liberarVez = (sala: string) =>
+  post<{ decisao: Decisao }>(`/rooms/${sala}/floor/release`, {}, sala)
