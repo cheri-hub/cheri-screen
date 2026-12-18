@@ -104,6 +104,19 @@ describe('Player — prévia de quem compartilha', () => {
   })
 })
 
+describe('Player — troca de vez', () => {
+  it('o dono anterior sendo desassinado não apaga a prévia de quem assumiu', () => {
+    const remoto = trackFalso(Track.Source.ScreenShare)
+    const meu = trackFalso(Track.Source.ScreenShare)
+    const sala = salaFalsa()
+    montar(sala)
+    act(() => sala.emitir(RoomEvent.LocalTrackPublished, { source: Track.Source.ScreenShare, track: meu }))
+    act(() => sala.emitir(RoomEvent.TrackUnsubscribed, remoto))
+    expect(screen.queryByText(/você está no ar/i)).not.toBeNull()
+    expect(screen.queryByText('Ninguém está compartilhando agora')).toBeNull()
+  })
+})
+
 describe('Player — som de quem assiste', () => {
   beforeEach(() => localStorage.clear())
 

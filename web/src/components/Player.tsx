@@ -28,6 +28,8 @@ export function Player({ room }: { room: Room }) {
   const caixaRef = useRef<HTMLDivElement>(null)
   const [temVideo, setTemVideo] = useState(false)
   const [local, setLocal] = useState(false)
+  // Espelho de `local` pros ouvintes de eventos (que não enxergam o estado atual).
+  const localRef = useRef(false)
   const [telaCheia, setTelaCheia] = useState(false)
   const [som, setSom] = useState<Som>(lerSom)
   const [somLiberado, setSomLiberado] = useState(room.canPlaybackAudio)
@@ -57,12 +59,14 @@ export function Player({ room }: { room: Room }) {
     function aoPublicar(pub: LocalTrackPublication) {
       if (!ehVideoLocal(pub) || !el) return
       pub.track!.attach(el)
+      localRef.current = true
       setLocal(true)
       setTemVideo(true)
     }
     function aoDespublicar(pub: LocalTrackPublication) {
       if (pub.source !== Track.Source.ScreenShare) return
       pub.track?.detach()
+      localRef.current = false
       setLocal(false)
       setTemVideo(false)
     }
@@ -98,7 +102,8 @@ export function Player({ room }: { room: Room }) {
     function aoDesassinar(track: RemoteTrack) {
       if (!ehTela(track.source)) return
       track.detach()
-      setTemVideo(false)
+      // O dono anterior perde a vez quando eu assumo: não apaga a minha prévia.
+      if (!localRef.current) setTemVideo(false)
     }
 
     // Entrei no meio de uma transmissão: anexa o que já está assinado
